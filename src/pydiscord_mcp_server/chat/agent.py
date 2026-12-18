@@ -300,6 +300,23 @@ class ChatAgent:
             )
         return await self.registry.call(name, arguments)
 
+    @staticmethod
+    def _trim(messages: list[dict[str, Any]], keep: int = 6) -> None:
+        """Keep the prompt small: a free provider rejects a grown conversation.
+
+        The system prompt, the original request and the newest tool exchanges stay;
+        older tool results are dropped once the chain gets long.
+        """
+        tool_indexes = [i for i, item in enumerate(messages) if item.get("role") == "tool"]
+        if len(tool_indexes) <= keep:
+            return
+        for index in tool_indexes[: len(tool_indexes) - keep]:
+            messages[index] = {
+                "role": "tool",
+                "tool_call_id": messages[index]["tool_call_id"],
+                "content": "(older tool output trimmed to save context)",
+            }
+
     def _system_prompt(self) -> str:
         base = self.settings.chat_system_prompt or SYSTEM_PROMPT
         tools = ", ".join(self.registry.names()[:40])
