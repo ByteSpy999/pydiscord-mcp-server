@@ -122,7 +122,25 @@ class ChatProvider:
             raise ProviderError(f"{self.name} is unreachable.", status=None) from None
 
         if response.status_code >= 400:
-            # Status only: the body may echo request content.
+            # A short machine-readable reason helps; the body may echo request content,
+            # so only the error code/message fields are kept, truncated.
+            detail = ""
+            try:
+                body = response.json()
+                error = body.get("error") if isinstance(body, dict) else None
+                if isinstance(error, dict):
+                    detail = str(error.get("message") or error.get("code") or "")
+                elif isinstance(error, str):
+                    detail = error
+            except ValueError:
+                detail = ""
+            suffix = f" reason={detail[:160]}" if detail else ""
+            logger.warning(
+                "chat_event=provider_http_error provider=%s status=%s%s",
+                self.name,
+                response.status_code,
+                suffix,
+            )
             raise ProviderError(
                 f"{self.name} rejected the request ({response.status_code}).",
                 status=response.status_code,
