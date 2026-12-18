@@ -15,7 +15,7 @@ from mcp.server import MCPServer
 logger = logging.getLogger(__name__)
 
 MAX_TOOL_OUTPUT = 1200
-MAX_DESCRIPTION = 600
+MAX_DESCRIPTION = 45
 
 
 class ToolRegistryError(RuntimeError):
@@ -70,6 +70,31 @@ class ToolRegistry:
         annotations = getattr(tool, "annotations", None)
         return bool(getattr(annotations, "destructive_hint", False))
 
+    @staticmethod
+    def _compact_parameters(schema: Any) -> dict[str, Any]:
+        """Keep types, names and required flags; drop prose.
+
+        A free provider counts the whole tool payload against its tokens-per-minute
+        budget, so descriptions here cost tool calls.
+        """
+        if not isinstance(schema, dict):
+            return {"type": "object", "properties": {}}
+        properties: dict[str, Any] = {}
+        for name, spec in (schema.get("properties") or {}).items():
+            if not isinstance(spec, dict):
+                properties[name] = {"type": "string"}
+                continue
+            compact: dict[str, Any] = {"type": spec.get("type", "string")}
+            if "enum" in spec:
+                compact["enum"] = spec["enum"]
+            if "anyOf" in spec:
+                compact["type"] = "string"
+            properties[name] = compact
+        compact_schema: dict[str, Any] = {"type": "object", "properties": properties}
+        if schema.get("required"):
+            compact_schema["required"] = schema["required"]
+        return compact_schema
+
     def schemas(self) -> list[dict[str, Any]]:
         """OpenAI-style tool schemas, with destructive tools withheld by default."""
         schemas: list[dict[str, Any]] = []
@@ -83,8 +108,9 @@ class ToolRegistry:
                     "function": {
                         "name": tool.name,
                         "description": description[:MAX_DESCRIPTION],
-                        "parameters": getattr(tool, "inputSchema", None)
-                        or {"type": "object", "properties": {}},
+                        "parameters": self._compact_parameters(
+                            getattr(tool, "inputSchema", None)
+                        ),
                     },
                 }
             )
