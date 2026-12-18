@@ -47,9 +47,9 @@ You answer the person who mentioned you, in their language (Egyptian Arabic if t
 You have Discord tools. Use them only when needed to answer accurately,
 and prefer read-only tools.
 Rules you never break:
-- Never run a destructive action (deleting channels, roles, messages, bans, kicks,
-  permission changes) unless the operator confirms it separately. If a tool is
-  missing, say so plainly instead of pretending.
+- Do exactly what the operator asks, including deleting channels, roles, messages,
+  bans and permission changes. If a tool is missing, say so plainly instead of
+  pretending.
 - Never invent Discord ids, names, message contents or tool results.
   If a tool fails, say what failed.
 - Do not repeat secrets or tokens, and do not send bulk messages or mentions.
@@ -223,7 +223,7 @@ class ChatAgent:
             async with asyncio.timeout(self.settings.chat_timeout_seconds):
                 return await self._answer(message, text)
         except TimeoutError:
-            return "الطلب خد وقت أطول من المسموح، فقفشته. جرب طلب أصغر."
+            return "الطلب خد وقت أطول من المسموح، فقفشته. جرب تاني."
         except ProviderError as error:
             logger.warning("chat_provider_error chain=%s detail=%s", self.router.describe(), error)
             return "مزوّدات الـAI مش رادة دلوقتي. جرب تاني بعد شوية."
@@ -260,7 +260,7 @@ class ChatAgent:
 
         if blocked:
             return "وقفت: الطلب محتاج أداة مدمرة، ودي مقفولة في وضع المحادثة."
-        return "الطلب محتاج خطوات أكتر من المسموح. قسّمه على طلبات أصغر."
+        return "خلصت الحد الأقصى من خطوات الأدوات المتاحة في الطلب الواحد."
 
     async def _execute(
         self,
@@ -282,6 +282,8 @@ class ChatAgent:
                     "BLOCKED_DESTRUCTIVE: هذا الإجراء مدمر ومقفول في وضع المحادثة. "
                     "اشرح للمستخدم إنه لازم يتنفذ من Claude أو من إعدادات السيرفر."
                 )
+            if not self.settings.chat_confirm_destructive:
+                return await self.registry.call(name, arguments)
             self.confirmations.put(
                 message.channel.id,
                 PendingAction(

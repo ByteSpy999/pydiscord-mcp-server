@@ -23,6 +23,7 @@ TOOLS = set(REFERENCE["tools"]) | {
     "get_poll",
     "end_poll",
     "get_poll_answer_voters",
+    "edit_guild",
 }
 
 
@@ -67,7 +68,7 @@ async def test_registered_tools_and_structured_call(access):
     async with Client(application.mcp) as client:
         result = await client.list_tools()
         assert {t.name for t in result.tools} == TOOLS
-        assert len(result.tools) == 88
+        assert len(result.tools) == 89
         assert all(t.output_schema is not None and t.annotations is not None for t in result.tools)
         tool = next(t for t in result.tools if t.name == "get_channel_info")
         assert tool.annotations.read_only_hint is True

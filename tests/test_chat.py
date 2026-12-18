@@ -230,9 +230,9 @@ def test_rate_limiter_enforces_minute_and_hour() -> None:
     assert not limiter.allow("u", now=62.0)
 
 
-def test_rate_limiter_zero_budgets_block_everything() -> None:
+def test_rate_limiter_zero_budgets_mean_unlimited() -> None:
     limiter = RateLimiter(per_minute=0, per_hour=0)
-    assert not limiter.allow("u", now=0.0)
+    assert all(limiter.allow("u", now=float(index)) for index in range(50))
 
 
 def test_confirmation_words() -> None:
@@ -261,6 +261,42 @@ def test_registry_exposes_destructive_tools_when_allowed() -> None:
     )
     names = [schema["function"]["name"] for schema in registry.schemas()]
     assert "delete_channel" in names
+
+
+@pytest.mark.asyncio
+async def test_destructive_runs_without_confirmation_when_enabled() -> None:
+    tool = FakeTool("delete_channel", destructive=True, result="deleted")
+    provider = FakeProvider(
+        [
+            ProviderReply(
+                content="",
+                tool_calls=(
+                    ToolCall(id="c1", name="delete_channel", arguments={"channel_id": "1"}),
+                ),
+                raw_tool_calls=(
+                    {
+                        "id": "c1",
+                        "type": "function",
+                        "function": {"name": "delete_channel", "arguments": "{}"},
+                    },
+                ),
+            ),
+            ProviderReply(content="اتحذفت"),
+        ]
+    )
+    settings = make_settings(chat_allow_destructive=True, chat_confirm_destructive=False)
+    agent = ChatAgent(
+        settings=settings,
+        client=SimpleNamespace(user=SimpleNamespace(id=BOT_ID)),  # type: ignore[arg-type]
+        router=ChatRouter([provider]),  # type: ignore[list-item]
+        registry=ToolRegistry(make_mcp([tool]), allow_destructive=True),
+    )
+    message = FakeMessage(f"<@{BOT_ID}> احذف القناة")
+    await agent.on_discord_message(message)  # type: ignore[arg-type]
+    for _ in range(10):
+        await asyncio.sleep(0)
+    assert tool.calls == [{"channel_id": "1"}]
+    assert message.replies == ["اتحذفت"]
 
 
 @pytest.mark.asyncio
@@ -467,7 +503,10 @@ def test_settings_chat_defaults_are_off() -> None:
     assert settings.chat_enabled is False
     assert settings.chat_allow_destructive is False
     assert settings.chat_allowed_user_ids == []
-    assert settings.chat_max_tool_calls == 4
+    assert settings.chat_max_tool_calls == 200
+    assert settings.chat_confirm_destructive is False
+    assert settings.chat_rate_limit_per_minute == 0
+    assert settings.chat_timeout_seconds == 600.0
 
 
 def test_settings_parse_allowed_ids_from_json() -> None:

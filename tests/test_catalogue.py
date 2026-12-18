@@ -122,6 +122,7 @@ CASES = {
         "entity_type": "external",
         "location": "Paris",
     },
+    "edit_guild": {"changes": {"name": "new name"}},
     "edit_guild_scheduled_event": {"event_id": "700", "settings": {"name": "new"}},
     "delete_guild_scheduled_event": {"event_id": "700"},
     "list_guild_scheduled_events": {},
@@ -137,7 +138,7 @@ def test_catalogue_covers_pinned_reference_and_extensions():
     reference = json.loads((Path(__file__).parent / "fixtures/reference_tools.json").read_text())
     assert len(reference["tools"]) == 81
     assert set(reference["tools"]) <= CASES.keys()
-    assert len(CASES) == 88
+    assert len(CASES) == 89
     assert base64.b64decode(PNG).startswith(b"\x89PNG")
 
 

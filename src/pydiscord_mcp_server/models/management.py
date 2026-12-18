@@ -229,3 +229,17 @@ class UserLookupInfo(BaseModel):
     id: str
     username: str
     mention: str
+
+
+class GuildUpdate(UpdateModel):
+    name: Name | None = None
+    verification_level: Literal["none", "low", "medium", "high", "highest"] | None = None
+    default_notifications: Literal["all_messages", "only_mentions"] | None = None
+    explicit_content_filter: Literal["disabled", "members_without_roles", "all_members"] | None = (
+        None
+    )
+    afk_timeout: Annotated[int, Field(strict=True, ge=60, le=3600)] | None = None
+    afk_channel_id: Snowflake | None = None
+    system_channel_id: Snowflake | None = None
+    preferred_locale: Annotated[str, Field(min_length=2, max_length=16)] | None = None
+    description: Annotated[str, Field(max_length=300)] | None = None

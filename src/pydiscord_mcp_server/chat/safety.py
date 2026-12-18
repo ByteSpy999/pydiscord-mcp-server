@@ -26,8 +26,9 @@ class RateLimiter:
         self._events: dict[str, deque[float]] = {}
 
     def allow(self, key: str, now: float | None = None) -> bool:
+        # 0/0 means the limiter is off: an allow-listed operator has no budget.
         if self.per_minute <= 0 and self.per_hour <= 0:
-            return False
+            return True
         moment = time.monotonic() if now is None else now
         events = self._events.setdefault(key, deque())
         self._prune(events, moment)

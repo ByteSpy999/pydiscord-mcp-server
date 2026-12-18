@@ -1,4 +1,4 @@
-# Catalogue of 88 tools
+# Catalogue of 89 tools
 
 Every tool is registered explicitly and has an input schema, a structured output
 schema, and MCP annotations. The server shares one bot client. Mutating tools
@@ -14,6 +14,7 @@ the Discord audit log.
 | `list_guilds` | — | `limit`, `after` | List allowed guilds. |
 | `get_guild_info` | — | `guild_id` | Read guild metadata. |
 | `get_server_info` | — | `guild_id` | Read guild metadata (equivalent to get_guild_info). |
+| `edit_guild` | `EDIT` | `changes`, `guild_id`, `reason` | Change server settings: name, description, verification level, notifications, content filter, afk channel/timeout, system channel, locale. Requires Manage Server. |
 | `list_channels` | — | `guild_id`, `limit`, `after` | List channels, excluding threads. |
 | `get_channel_info` | `channel_id` | — | Read a channel or thread, including uncached archived threads. |
 | `read_messages` | `channel_id` | `limit`, `before`, `after`, `around` | Read a history page with at most one boundary. |

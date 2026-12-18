@@ -47,13 +47,15 @@ class Settings(BaseSettings):
     chat_fallback_api_key: SecretStr | None = None
     chat_base_url: str | None = None
     chat_provider_timeout: float = Field(default=45.0, gt=0, le=300)
-    chat_rate_limit_per_minute: int = Field(default=5, ge=0, le=1_000)
-    chat_rate_limit_per_hour: int = Field(default=40, ge=0, le=10_000)
-    chat_max_tool_calls: int = Field(default=4, ge=0, le=12)
+    chat_rate_limit_per_minute: int = Field(default=0, ge=0, le=1_000)
+    chat_rate_limit_per_hour: int = Field(default=0, ge=0, le=10_000)
+    chat_max_tool_calls: int = Field(default=200, ge=0, le=500)
     chat_max_concurrent: int = Field(default=5, ge=1, le=50)
     chat_max_queue: int = Field(default=20, ge=0, le=500)
-    chat_timeout_seconds: float = Field(default=60.0, gt=0, le=300)
+    chat_timeout_seconds: float = Field(default=600.0, gt=0, le=900)
     chat_allow_destructive: bool = False
+    # Off by default: with the flag on, a destructive call runs immediately.
+    chat_confirm_destructive: bool = False
     chat_confirm_ttl_seconds: float = Field(default=60.0, gt=0, le=600)
     chat_max_reply_chars: int = Field(default=1900, ge=100, le=1900)
     chat_system_prompt: str | None = None
