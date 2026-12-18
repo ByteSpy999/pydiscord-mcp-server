@@ -15,7 +15,7 @@ from mcp.server import MCPServer
 logger = logging.getLogger(__name__)
 
 MAX_TOOL_OUTPUT = 1200
-MAX_DESCRIPTION = 45
+MAX_DESCRIPTION = 0
 
 
 class ToolRegistryError(RuntimeError):
@@ -101,13 +101,13 @@ class ToolRegistry:
         for tool in self._tools():
             if not self.allow_destructive and self.is_destructive(tool.name):
                 continue
-            description = getattr(tool, "description", "") or ""
+            description = (getattr(tool, "description", "") or "")[:MAX_DESCRIPTION]
             schemas.append(
                 {
                     "type": "function",
                     "function": {
                         "name": tool.name,
-                        "description": description[:MAX_DESCRIPTION],
+                        "description": description,
                         "parameters": self._compact_parameters(
                             getattr(tool, "inputSchema", None)
                         ),
