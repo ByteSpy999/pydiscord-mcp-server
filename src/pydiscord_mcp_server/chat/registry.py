@@ -14,7 +14,7 @@ from mcp.server import MCPServer
 
 logger = logging.getLogger(__name__)
 
-MAX_TOOL_OUTPUT = 6000
+MAX_TOOL_OUTPUT = 1200
 MAX_DESCRIPTION = 600
 
 
