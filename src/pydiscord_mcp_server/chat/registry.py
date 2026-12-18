@@ -15,7 +15,41 @@ from mcp.server import MCPServer
 logger = logging.getLogger(__name__)
 
 MAX_TOOL_OUTPUT = 1200
-MAX_DESCRIPTION = 0
+MAX_DESCRIPTION = 45
+CORE_TOOLS = (
+    "list_guilds",
+    "get_server_info",
+    "list_channels",
+    "get_channel_info",
+    "read_messages",
+    "send_message",
+    "list_roles",
+    "search_members",
+    "get_member_by_id",
+    "edit_guild",
+)
+MAX_TOOLS = 22
+# Arabic asks map to the English words the tool names use.
+SYNONYMS = {
+    "قنوات": "channel",
+    "قناة": "channel",
+    "رتب": "role",
+    "رتبة": "role",
+    "أعضاء": "member",
+    "اعضاء": "member",
+    "عضو": "member",
+    "إيموجي": "emoji",
+    "ايموجي": "emoji",
+    "دعوات": "invite",
+    "أحداث": "event",
+    "احداث": "event",
+    "رسائل": "message",
+    "رسالة": "message",
+    "ثريد": "thread",
+    "تصويت": "poll",
+    "صلاحيات": "permission",
+    "معلومات": "info",
+}
 
 
 class ToolRegistryError(RuntimeError):
@@ -95,10 +129,35 @@ class ToolRegistry:
             compact_schema["required"] = schema["required"]
         return compact_schema
 
-    def schemas(self) -> list[dict[str, Any]]:
+    def _select(self, query: str) -> list[Any]:
+        """Pick a small, relevant tool set.
+
+        A free provider counts the whole tool payload against its per-minute token
+        budget, so sending all tools makes long requests fail. The query decides
+        which extra tools ride along with the core set.
+        """
+        words = {word for word in query.lower().replace("_", " ").split() if len(word) > 2}
+        words |= {english for arabic, english in SYNONYMS.items() if arabic in query}
+        scored: list[tuple[int, Any]] = []
+        for tool in self._tools():
+            if not self.allow_destructive and self.is_destructive(tool.name):
+                continue
+            if tool.name in CORE_TOOLS:
+                continue
+            haystack = f"{tool.name} {getattr(tool, 'description', '') or ''}".lower().replace(
+                "_", " "
+            )
+            score = sum(1 for word in words if word in haystack)
+            scored.append((score, tool))
+        chosen = [tool for tool in self._tools() if tool.name in CORE_TOOLS]
+        ranked = sorted(scored, key=lambda item: -item[0])
+        chosen.extend(tool for score, tool in ranked[: MAX_TOOLS - len(CORE_TOOLS)])
+        return chosen
+
+    def schemas(self, query: str = "") -> list[dict[str, Any]]:
         """OpenAI-style tool schemas, with destructive tools withheld by default."""
         schemas: list[dict[str, Any]] = []
-        for tool in self._tools():
+        for tool in self._select(query):
             if not self.allow_destructive and self.is_destructive(tool.name):
                 continue
             description = (getattr(tool, "description", "") or "")[:MAX_DESCRIPTION]
@@ -108,9 +167,7 @@ class ToolRegistry:
                     "function": {
                         "name": tool.name,
                         "description": description,
-                        "parameters": self._compact_parameters(
-                            getattr(tool, "inputSchema", None)
-                        ),
+                        "parameters": self._compact_parameters(getattr(tool, "inputSchema", None)),
                     },
                 }
             )
