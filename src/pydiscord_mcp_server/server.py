@@ -12,6 +12,7 @@ from starlette.routing import Mount, Route
 
 from . import __version__
 from .auth import AuthPolicy, MCPAuthMiddleware, is_loopback_host
+from .chat.agent import ChatAgent
 from .config import Settings
 from .discord_client import DiscordRuntime
 from .services.access import DiscordAccess
@@ -62,6 +63,11 @@ def create_application(settings: Settings, runtime: DiscordRuntime | None = None
         log_level=settings.log_level,
     )
     register_tools(mcp, DiscordAccess(runtime))
+    # The mention-driven chat interface reuses this process, this gateway
+    # connection and this tool registry. It stays off unless configured.
+    chat_agent = ChatAgent.from_settings(settings, mcp, runtime.client)
+    if hasattr(runtime.client, "chat"):
+        runtime.client.chat = chat_agent
     http_app = mcp.streamable_http_app(
         stateless_http=True,
         json_response=True,

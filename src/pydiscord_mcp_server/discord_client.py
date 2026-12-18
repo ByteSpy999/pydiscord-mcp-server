@@ -3,17 +3,22 @@
 import asyncio
 import logging
 from contextlib import suppress
+from typing import TYPE_CHECKING
 
 import discord
 
 from .config import Settings
 from .errors import DiscordToolError
 
+if TYPE_CHECKING:  # pragma: no cover - import cycle guard
+    from .chat.agent import ChatAgent
+
 logger = logging.getLogger(__name__)
 
 
 class BotClient(discord.Client):
     gateway_connected: bool = False
+    chat: "ChatAgent | None" = None
 
     async def on_ready(self) -> None:
         self.gateway_connected = True
@@ -26,6 +31,12 @@ class BotClient(discord.Client):
     async def on_disconnect(self) -> None:
         self.gateway_connected = False
         logger.warning("Discord disconnected; readiness disabled during reconnection")
+
+    async def on_message(self, message: discord.Message) -> None:
+        # Mention-driven chat shares this one connection with the MCP server.
+        if self.chat is None:
+            return
+        await self.chat.on_discord_message(message)
 
 
 def create_client(settings: Settings) -> BotClient:

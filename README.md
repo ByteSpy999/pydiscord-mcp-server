@@ -9,6 +9,10 @@ channels, permissions, events, integrations, and optional direct messages.
 Browse [all available tools](#available-tools), or see the
 [detailed catalogue](docs/tools.md) for parameters and limits.
 
+Mention the bot in Discord and it answers there too, calling the same tools
+through a switchable AI provider with an automatic fallback. See
+[docs/chat.md](docs/chat.md).
+
 The HTTP transport requires a bearer token (`MCP_AUTH_TOKEN`), rate limits and
 locks out repeated failures, and refuses to start unauthenticated on a network
 interface. Read [SECURITY.md](SECURITY.md) before exposing it, and
