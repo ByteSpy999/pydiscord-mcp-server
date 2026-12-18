@@ -318,9 +318,7 @@ class ChatAgent:
             }
 
     def _system_prompt(self) -> str:
-        base = self.settings.chat_system_prompt or SYSTEM_PROMPT
-        tools = ", ".join(self.registry.names()[:40])
-        return f"{base}\nTools available: {tools}."
+        return self.settings.chat_system_prompt or SYSTEM_PROMPT
 
     async def _context(self, message: discord.Message) -> str:
         parts = [self.strip_mention(message.content)]
