@@ -27,7 +27,7 @@ DEFAULT_MODELS: dict[str, str] = {
     "groq": "openai/gpt-oss-120b",
 }
 
-MAX_TOKENS = 400
+MAX_TOKENS = 1200
 TEMPERATURE = 0.2
 
 
