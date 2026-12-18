@@ -1,0 +1,25 @@
+name: sync-from-source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pull the current source tree
+        run: |
+          git clone --depth 1 https://huggingface.co/ammar-bassam-video/pydiscord-mcp-server /tmp/src
+          rsync -a --delete --exclude .git --exclude .github /tmp/src/ ./
+      - name: Commit when something changed
+        run: |
+          git config user.name "sync-bot"
+          git config user.email "sync-bot@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "already up to date"; exit 0; fi
+          git commit -m "sync source tree"
+          git push
