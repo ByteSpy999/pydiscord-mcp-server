@@ -14,7 +14,14 @@ from typing import Any
 import discord
 
 from ..config import Settings
-from .providers import ChatProvider, ChatRouter, ProviderError, ProviderReply, build_provider
+from .providers import (
+    GROQ_BACKUP_MODEL,
+    ChatProvider,
+    ChatRouter,
+    ProviderError,
+    ProviderReply,
+    build_provider,
+)
 from .registry import ToolRegistry, ToolRegistryError
 from .safety import ConfirmationStore, PendingAction, RateLimiter, is_confirmation
 
@@ -120,6 +127,21 @@ class ChatAgent:
                         base_url=None,
                         timeout=settings.chat_provider_timeout,
                     )
+                )
+            if settings.chat_provider == "groq" and not any(
+                item.model == GROQ_BACKUP_MODEL for item in providers
+            ):
+                # Insert before any configured fallback: a dead fallback must not
+                # swallow the request before the backup model gets a turn.
+                providers.insert(
+                    1,
+                    build_provider(
+                        provider="groq",
+                        model=GROQ_BACKUP_MODEL,
+                        api_key=settings.chat_api_key.get_secret_value(),
+                        base_url=None,
+                        timeout=settings.chat_provider_timeout,
+                    ),
                 )
             router = ChatRouter(providers)
             registry = ToolRegistry(mcp, allow_destructive=settings.chat_allow_destructive)

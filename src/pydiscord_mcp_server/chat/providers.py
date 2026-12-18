@@ -27,6 +27,10 @@ DEFAULT_MODELS: dict[str, str] = {
     "groq": "openai/gpt-oss-120b",
 }
 
+# Groq's free tier meters tokens per model, so a second Groq model with its own
+# budget rescues a rate limit on the first without another account or key.
+GROQ_BACKUP_MODEL = "llama-3.3-70b-versatile"
+
 MAX_TOKENS = 1200
 TEMPERATURE = 0.2
 
