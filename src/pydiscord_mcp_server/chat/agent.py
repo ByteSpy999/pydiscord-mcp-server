@@ -106,16 +106,17 @@ class ChatAgent:
                     timeout=settings.chat_provider_timeout,
                 )
             ]
-            if (
-                settings.chat_fallback_provider
-                and settings.chat_fallback_model
-                and settings.chat_fallback_api_key is not None
-            ):
+            fallback_key = settings.chat_fallback_api_key
+            if fallback_key is None and settings.chat_fallback_provider == settings.chat_provider:
+                # Same provider, different model: one key covers both, and the
+                # second model has its own per-model token budget.
+                fallback_key = settings.chat_api_key
+            if settings.chat_fallback_provider and settings.chat_fallback_model and fallback_key:
                 providers.append(
                     build_provider(
                         provider=settings.chat_fallback_provider,
                         model=settings.chat_fallback_model,
-                        api_key=settings.chat_fallback_api_key.get_secret_value(),
+                        api_key=fallback_key.get_secret_value(),
                         base_url=None,
                         timeout=settings.chat_provider_timeout,
                     )
@@ -125,11 +126,14 @@ class ChatAgent:
         except (ProviderError, ToolRegistryError) as error:
             logger.warning("chat disabled: %s", error)
             return None
+        tool_count, schema_chars = registry.stats()
         logger.info(
-            "chat enabled chain=%s destructive=%s allowed_users=%d",
+            "chat enabled chain=%s destructive=%s allowed_users=%d tools=%d schema_chars=%d",
             router.describe(),
             settings.chat_allow_destructive,
             len(settings.chat_allowed_user_ids),
+            tool_count,
+            schema_chars,
         )
         return cls(settings=settings, client=client, router=router, registry=registry)
 
@@ -301,7 +305,7 @@ class ChatAgent:
         return await self.registry.call(name, arguments)
 
     @staticmethod
-    def _trim(messages: list[dict[str, Any]], keep: int = 6) -> None:
+    def _trim(messages: list[dict[str, Any]], keep: int = 4) -> None:
         """Keep the prompt small: a free provider rejects a grown conversation.
 
         The system prompt, the original request and the newest tool exchanges stay;

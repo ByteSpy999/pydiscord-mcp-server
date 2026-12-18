@@ -16,40 +16,6 @@ logger = logging.getLogger(__name__)
 
 MAX_TOOL_OUTPUT = 1200
 MAX_DESCRIPTION = 45
-CORE_TOOLS = (
-    "list_guilds",
-    "get_server_info",
-    "list_channels",
-    "get_channel_info",
-    "read_messages",
-    "send_message",
-    "list_roles",
-    "search_members",
-    "get_member_by_id",
-    "edit_guild",
-)
-MAX_TOOLS = 22
-# Arabic asks map to the English words the tool names use.
-SYNONYMS = {
-    "قنوات": "channel",
-    "قناة": "channel",
-    "رتب": "role",
-    "رتبة": "role",
-    "أعضاء": "member",
-    "اعضاء": "member",
-    "عضو": "member",
-    "إيموجي": "emoji",
-    "ايموجي": "emoji",
-    "دعوات": "invite",
-    "أحداث": "event",
-    "احداث": "event",
-    "رسائل": "message",
-    "رسالة": "message",
-    "ثريد": "thread",
-    "تصويت": "poll",
-    "صلاحيات": "permission",
-    "معلومات": "info",
-}
 
 
 class ToolRegistryError(RuntimeError):
@@ -130,29 +96,18 @@ class ToolRegistry:
         return compact_schema
 
     def _select(self, query: str) -> list[Any]:
-        """Pick a small, relevant tool set.
+        """Offer every tool.
 
-        A free provider counts the whole tool payload against its per-minute token
-        budget, so sending all tools makes long requests fail. The query decides
-        which extra tools ride along with the core set.
+        Keyword filtering hid tools the user could plainly see existed, so the
+        bot answered "I don't have that tool". The whole surface is sent instead;
+        one-line descriptions and compact schemas keep the payload affordable.
         """
-        words = {word for word in query.lower().replace("_", " ").split() if len(word) > 2}
-        words |= {english for arabic, english in SYNONYMS.items() if arabic in query}
-        scored: list[tuple[int, Any]] = []
-        for tool in self._tools():
-            if not self.allow_destructive and self.is_destructive(tool.name):
-                continue
-            if tool.name in CORE_TOOLS:
-                continue
-            haystack = f"{tool.name} {getattr(tool, 'description', '') or ''}".lower().replace(
-                "_", " "
-            )
-            score = sum(1 for word in words if word in haystack)
-            scored.append((score, tool))
-        chosen = [tool for tool in self._tools() if tool.name in CORE_TOOLS]
-        ranked = sorted(scored, key=lambda item: -item[0])
-        chosen.extend(tool for score, tool in ranked[: MAX_TOOLS - len(CORE_TOOLS)])
-        return chosen
+        del query
+        return [
+            tool
+            for tool in self._tools()
+            if self.allow_destructive or not self.is_destructive(tool.name)
+        ]
 
     def schemas(self, query: str = "") -> list[dict[str, Any]]:
         """OpenAI-style tool schemas, with destructive tools withheld by default."""
@@ -186,3 +141,8 @@ class ToolRegistry:
             logger.warning("chat_tool_error tool=%s error=%s", name, message[:200])
             return f"TOOL_ERROR: {message[:500]}"
         return _stringify(result)[:MAX_TOOL_OUTPUT]
+
+    def stats(self) -> tuple[int, int]:
+        """Tool count and serialized schema size, for the startup log."""
+        schemas = self.schemas()
+        return len(schemas), len(json.dumps(schemas, ensure_ascii=False))
