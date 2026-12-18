@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pydiscord-mcp-server"
-version = "0.3.0"
+version = "0.4.0"
 description = "Persistent MCP server for a Discord bot"
 readme = "README.md"
 license = "MIT"
@@ -12,6 +12,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
   "discord.py>=2.7.1,<3",
+  "httpx>=0.28,<1",
   "mcp>=2.3.0,<3",
   "pydantic>=2.12,<3",
   "pydantic-settings>=2.10,<3",
