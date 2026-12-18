@@ -1,0 +1,54 @@
+# Public HTTPS deployment with Caddy and automatic certificates.
+#
+#   docker compose -f compose.yaml -f deploy/compose.caddy.yaml up -d --build
+#
+# Requires in .env: MCP_DOMAIN, ACME_EMAIL, MCP_AUTH_TOKEN, and the same
+# MCP_DOMAIN inside MCP_ALLOWED_HOSTS, plus MCP_TRUSTED_PROXY_HOPS=1.
+# The MCP port stays bound to loopback on the host; only Caddy publishes 80/443.
+
+services:
+  discord-mcp:
+    networks:
+      - edge
+
+  caddy:
+    image: caddy:2.11-alpine
+    init: true
+    restart: unless-stopped
+    depends_on:
+      discord-mcp:
+        condition: service_healthy
+    env_file: .env
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - edge
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+networks:
+  edge:
+    driver: bridge
+
+volumes:
+  caddy_data:
+  caddy_config:

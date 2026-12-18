@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pydiscord-mcp-server"
-version = "0.2.0"
+version = "0.3.0"
 description = "Persistent MCP server for a Discord bot"
 readme = "README.md"
 license = "MIT"
@@ -21,6 +21,7 @@ dependencies = [
 
 [project.scripts]
 pydiscord-mcp-server = "pydiscord_mcp_server.__main__:main"
+pydiscord-mcp-token = "pydiscord_mcp_server.token:main"
 
 [dependency-groups]
 dev = ["pytest>=8.4,<10", "pytest-asyncio>=1.1,<2", "ruff>=0.14,<1", "mypy>=1.18,<2", "httpx>=0.28,<1"]

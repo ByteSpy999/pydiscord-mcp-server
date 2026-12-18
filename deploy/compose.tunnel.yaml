@@ -1,0 +1,48 @@
+# Cloudflare Tunnel deployment: public HTTPS with no inbound port and no
+# certificate to manage.
+#
+#   docker compose -f compose.yaml -f deploy/compose.tunnel.yaml up -d --build
+#
+# Requires CLOUDFLARE_TUNNEL_TOKEN in .env (Cloudflare Zero Trust -> Networks ->
+# Tunnels -> create a tunnel, copy the connector token) and a public hostname
+# routed to http://127.0.0.1:8085 in that tunnel's configuration.
+#
+# cloudflared shares the server's network namespace, so the MCP server binds
+# loopback only and nothing is reachable from the host or the LAN. The public
+# hostname must also be listed in MCP_ALLOWED_HOSTS.
+# Keep MCP_TRUSTED_PROXY_HOPS=0 here: every request arrives from 127.0.0.1, so
+# the rate limiter buckets them together, which is correct for a single client.
+
+services:
+  discord-mcp:
+    environment:
+      MCP_HOST: "127.0.0.1"
+      MCP_TRUSTED_PROXY_HOPS: "0"
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.2
+    init: true
+    restart: unless-stopped
+    network_mode: "service:discord-mcp"
+    depends_on:
+      discord-mcp:
+        condition: service_healthy
+    command:
+      - tunnel
+      - --no-autoupdate
+      - run
+      - --token
+      - ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env}
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

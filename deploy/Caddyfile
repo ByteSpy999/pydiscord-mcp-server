@@ -1,0 +1,45 @@
+# Public HTTPS reverse proxy for the MCP server.
+#
+# Caddy obtains and renews the TLS certificate for {$MCP_DOMAIN} automatically
+# (HTTP-01 needs inbound port 80, TLS-ALPN needs 443). Only /mcp and the health
+# endpoints are proxied; every other path answers 404.
+#
+# The original Host header is forwarded unchanged, so the public hostname must
+# also appear in MCP_ALLOWED_HOSTS. Caddy appends the real client address to
+# X-Forwarded-For, which is why MCP_TRUSTED_PROXY_HOPS=1 belongs in .env for
+# this deployment.
+{
+	admin off
+	email {$ACME_EMAIL}
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+{$MCP_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+
+	handle /mcp {
+		reverse_proxy discord-mcp:8085
+	}
+
+	handle /health/* {
+		reverse_proxy discord-mcp:8085
+	}
+
+	handle {
+		respond "Not Found" 404
+	}
+}

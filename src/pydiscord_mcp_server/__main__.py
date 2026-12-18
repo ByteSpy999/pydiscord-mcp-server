@@ -11,7 +11,12 @@ from .server import create_application
 
 
 async def serve(settings: Settings) -> int:
-    application = create_application(settings)
+    try:
+        application = create_application(settings)
+    except RuntimeError as error:
+        # Configuration guard, not a crash: print the reason and exit non-zero.
+        logging.getLogger(__name__).critical("%s", error)
+        return 2
     # HTTP debug logs may include bodies. Never enable them through LOG_LEVEL.
     logging.getLogger("discord.http").setLevel(logging.WARNING)
     logging.getLogger("discord.gateway").setLevel(logging.WARNING)

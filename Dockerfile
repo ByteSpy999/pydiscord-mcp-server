@@ -14,7 +14,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
 RUN useradd --system --uid 10001 --create-home app
 WORKDIR /app
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
-USER app
+USER 10001:10001
 EXPOSE 8085
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD ["python", "-c", "import os,urllib.request; urllib.request.urlopen('http://127.0.0.1:'+os.getenv('MCP_PORT','8085')+'/health/ready', timeout=3).close()"]

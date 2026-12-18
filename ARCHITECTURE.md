@@ -11,7 +11,9 @@ src/pydiscord_mcp_server/
   __main__.py        CLI, Uvicorn, and fatal connection supervision
   config.py          Environment settings and secret validation
   discord_client.py  Bot intents, shared connection, readiness, shutdown
+  auth.py            Bearer-token middleware, rate limits, lockout, security events
   server.py          Application factory, ASGI lifespan, MCP, health routes
+  token.py           Token generator CLI (pydiscord-mcp-token)
   errors.py          Safe Discord-to-MCP error translation
   models/            Validated inputs and structured output contracts
   services/          Resource access, domain logic, serialization
@@ -47,7 +49,8 @@ with bounded waits. Use the provided CLI to retain fatal-failure supervision.
 ## Request flow
 
 ```text
-MCP client -> /mcp -> typed tool wrapper -> DiscordAccess.operation()
+MCP client -> /mcp -> auth middleware (bearer, rate limit, lockout)
+           -> typed tool wrapper -> DiscordAccess.operation()
            -> domain service -> authorized resource -> discord.py cache / REST
            -> Pydantic result -> MCP structuredContent
 ```
@@ -123,8 +126,18 @@ stage, runs as UID 10001, and checks readiness. Compose adds a read-only filesys
 temporary `/tmp`, dropped capabilities, and loopback-only port publication. It
 fixes the internal port at 8085; `.env`'s `MCP_PORT` selects the published host port.
 
-Host/Origin validation protects the HTTP transport but does not authenticate
-clients. The service has no built-in MCP identity layer. Keep it local/private or
-put an MCP-compatible authentication gateway and HTTPS in front of it. See the
-[README](README.md#connection-and-access) for connection details and
+`auth.py` adds the client identity layer the upstream transport lacks: a static
+bearer token compared in constant time, default-deny coverage of every path and
+HTTP method except the health endpoints, per-address rate limits, a failure
+lockout, and security event logs that never contain credentials. The server
+refuses to start without a token when `MCP_HOST` is not loopback, so a container
+cannot accidentally publish an unauthenticated bot. Host/Origin validation and
+the container hardening (non-root UID 10001, read-only root filesystem, dropped
+capabilities, loopback-only publication) remain in place underneath.
+
+TLS and public routing are deployment concerns: Caddy with automatic
+certificates, or a Cloudflare Tunnel that shares the server's network namespace
+so no port is published. See [SECURITY.md](SECURITY.md),
+[DEPLOYMENT.md](DEPLOYMENT.md), the
+[README](README.md#connection-and-access) for connection details, and
 [contributing guide](CONTRIBUTING.md) for offline validation.

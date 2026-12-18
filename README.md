@@ -9,6 +9,12 @@ channels, permissions, events, integrations, and optional direct messages.
 Browse [all available tools](#available-tools), or see the
 [detailed catalogue](docs/tools.md) for parameters and limits.
 
+The HTTP transport requires a bearer token (`MCP_AUTH_TOKEN`), rate limits and
+locks out repeated failures, and refuses to start unauthenticated on a network
+interface. Read [SECURITY.md](SECURITY.md) before exposing it, and
+[DEPLOYMENT.md](DEPLOYMENT.md) for HTTPS with Caddy or Cloudflare Tunnel. An
+Arabic quick start is in [docs/ar-quickstart.md](docs/ar-quickstart.md).
+
 ## License
 
 This project is free and open source under the [MIT License](LICENSE). You may
@@ -24,13 +30,15 @@ You need Docker with Compose and a Discord bot invited to your server
 cp .env.example .env
 chmod 600 .env
 # Edit .env: set DISCORD_TOKEN, allowed guilds, and any required intents.
+uv run pydiscord-mcp-token --env-file .env --show   # or python3 -c "import secrets; print(secrets.token_urlsafe(48))"
 docker compose up -d --build
 curl --fail http://localhost:8085/health/ready
 ```
 
 Once ready, the health endpoint returns `{"status":"ready"}`. Connect your MCP
-client to `http://localhost:8085/mcp` using Streamable HTTP, then try `list_guilds`.
-The Discord token stays on the server; clients do not need it.
+client to `http://localhost:8085/mcp` using Streamable HTTP and the bearer token,
+then try `list_guilds`. The Discord token stays on the server; clients need only
+the MCP token.
 
 Compose publishes the service on `127.0.0.1` only. Run **one instance with one
 worker** to keep a single bot connection. The `.env` file is excluded from Git and
@@ -76,6 +84,11 @@ settings, including logging, allowed hosts/origins, and timeouts.
 | `DISCORD_ENABLE_DMS` | `false`; opt in to private-message operations |
 | `MCP_HOST` | `127.0.0.1` locally; Compose sets `0.0.0.0` inside the container |
 | `MCP_PORT` | `8085`; in Compose, changes the published host port only |
+| `MCP_AUTH_TOKEN` | Required bearer token, 32+ characters; required at startup for any non-loopback `MCP_HOST` |
+| `MCP_AUTH_RATE_LIMIT_PER_MINUTE` | `120` per client address; `0` disables |
+| `MCP_AUTH_MAX_FAILURES` | `10` failed attempts before a `429` lockout |
+| `MCP_AUTH_FAILURE_WINDOW_SECONDS` | `300`; lockout and failure window |
+| `MCP_TRUSTED_PROXY_HOPS` | `0`; set `1` only behind exactly one trusted proxy so `X-Forwarded-For` is honored |
 
 For example, restrict access to one guild:
 
@@ -92,21 +105,29 @@ recipient is a member of it.
 
 ## Connection and access
 
-| Endpoint | Purpose |
-| --- | --- |
-| `/mcp` | Streamable HTTP MCP endpoint with structured JSON tool results |
-| `/health/live` | HTTP process is alive: `200` |
-| `/health/ready` | Bot is connected: `200`; unavailable: `503` |
+| Endpoint | Purpose | Authentication |
+| --- | --- | --- |
+| `/mcp` | Streamable HTTP MCP endpoint with structured JSON tool results | Bearer token required |
+| `/health/live` | HTTP process is alive: `200` | none |
+| `/health/ready` | Bot is connected: `200`; unavailable: `503` | none |
 
 Use a Streamable HTTP MCP client; opening `/mcp` in a browser is not an MCP
 initialization. From another container on the same Compose network, connect to
 `http://discord-mcp:8085/mcp`. Add other hostnames to `MCP_ALLOWED_HOSTS` as needed.
 
-The service has **no built-in MCP authentication**. Anyone who can reach `/mcp`
-can use the bot's capabilities within the allowed guilds. Keep it local or on a
-controlled private network. Remote access requires an authentication gateway,
-HTTPS, and appropriate Host/Origin restrictions. Browser clients also need CORS
-configured at the proxy or adapter.
+Every request to `/mcp`, of any HTTP method, needs
+`Authorization: Bearer <MCP_AUTH_TOKEN>`. The check runs in middleware wrapped
+around the whole application, so unknown paths and alternate spellings are
+rejected too; only the two health endpoints are public. Wrong or missing tokens
+get `401` with a `WWW-Authenticate` challenge, repeated failures get `429`, and
+no credential is ever written to the logs. The design, limits, and residual risk
+are documented in [SECURITY.md](SECURITY.md).
+
+Public HTTPS is a deployment choice, not a server feature: [DEPLOYMENT.md](DEPLOYMENT.md)
+covers Caddy with automatic certificates and Cloudflare Tunnel (quick or named).
+Browser-based MCP clients additionally need CORS configured at the proxy.
+Verification against a deployed URL: `python3 scripts/verify_remote.py --url
+https://your-host/mcp`.
 
 ## Available tools
 
@@ -305,6 +326,15 @@ an allowed selected guild, and a fresh check of the recipient's membership.
 | HTTP `421` | Request hostname is included in `MCP_ALLOWED_HOSTS` |
 | HTTP Origin or Accept error | Allowed origins and a compatible Streamable HTTP client |
 | Multiple bot connections | Stop duplicate processes or containers; use one worker |
+
+## Deployment, security, and support documents
+
+| Document | Contents |
+| --- | --- |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Bot setup, token generation, Docker, HTTPS paths, MCP client wiring, updates |
+| [SECURITY.md](SECURITY.md) | Threat model, authentication design, rate limits, logging hygiene, known limits |
+| [TROUBLESHOOTING.md](TROUBLESHOOTING.md) | Status codes, authentication failures, Discord permissions, tunnel and proxy issues |
+| [docs/ar-quickstart.md](docs/ar-quickstart.md) | Arabic quick start |
 
 ## Development and documentation
 

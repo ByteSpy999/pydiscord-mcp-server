@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -10,10 +11,13 @@ from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
 
 from . import __version__
+from .auth import AuthPolicy, MCPAuthMiddleware, is_loopback_host
 from .config import Settings
 from .discord_client import DiscordRuntime
 from .services.access import DiscordAccess
 from .tools import register_tools
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -23,7 +27,33 @@ class Application:
     runtime: DiscordRuntime
 
 
+def auth_policy(settings: Settings) -> AuthPolicy:
+    """Resolve the bearer-token policy from settings."""
+    token = settings.mcp_auth_token
+    return AuthPolicy(
+        token=token.get_secret_value().encode("utf-8") if token is not None else None,
+        requests_per_minute=settings.mcp_auth_rate_limit_per_minute,
+        max_failures=settings.mcp_auth_max_failures,
+        failure_window_seconds=settings.mcp_auth_failure_window_seconds,
+        trusted_proxy_hops=settings.mcp_trusted_proxy_hops,
+    )
+
+
 def create_application(settings: Settings, runtime: DiscordRuntime | None = None) -> Application:
+    policy = auth_policy(settings)
+    if not policy.enabled:
+        if not is_loopback_host(settings.mcp_host):
+            raise RuntimeError(
+                "MCP_AUTH_TOKEN is required when MCP_HOST is not a loopback address. "
+                "An unauthenticated server must not listen on a network interface. "
+                "Generate a token with `pydiscord-mcp-token --show`."
+            )
+        logger.warning(
+            "MCP authentication is disabled (MCP_AUTH_TOKEN unset) and the server is "
+            "bound to loopback %s; every local client can drive the bot.",
+            settings.mcp_host,
+        )
+
     runtime = runtime if runtime is not None else DiscordRuntime(settings)
     mcp = MCPServer(
         "pydiscord-mcp-server",
@@ -64,4 +94,7 @@ def create_application(settings: Settings, runtime: DiscordRuntime | None = None
         routes=[Route("/health/live", live), Route("/health/ready", ready), Mount("/", http_app)],
         lifespan=lifespan,
     )
+    # Outermost layer: covers every path and HTTP method, including ones the
+    # routes below do not define. Health endpoints are the only public paths.
+    app.add_middleware(MCPAuthMiddleware, policy=policy)
     return Application(app=app, mcp=mcp, runtime=runtime)
