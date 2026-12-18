@@ -237,7 +237,7 @@ class ChatAgent:
             {"role": "system", "content": self._system_prompt()},
             {"role": "user", "content": history},
         ]
-        tools = self.registry.schemas()
+        tools = self.registry.schemas(history)
         blocked: list[str] = []
 
         for _ in range(self.settings.chat_max_tool_calls + 1):
